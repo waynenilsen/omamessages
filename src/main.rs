@@ -6,6 +6,7 @@
 //! `org.omamobile.Messages1`; it never talks to the modem itself.
 
 mod app;
+mod car;
 mod format;
 mod script;
 mod segments;
@@ -28,6 +29,9 @@ pub struct Cli {
     /// Open the new-message page.
     #[arg(long)]
     pub compose: bool,
+    /// Open (or focus) the car display window in this process.
+    #[arg(long)]
+    pub car: bool,
     /// Write every conversation to FILE as JSON, then exit.
     #[arg(long, value_name = "FILE", conflicts_with = "import")]
     pub export: Option<PathBuf>,
@@ -100,4 +104,25 @@ fn main() -> gtk::glib::ExitCode {
         };
     }
     app::run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn car_flag_parses() {
+        let c = Cli::try_parse_from(["omamessages", "--car"]).unwrap();
+        assert!(c.car);
+        assert!(!c.compose);
+        let c = Cli::try_parse_from(["omamessages"]).unwrap();
+        assert!(!c.car);
+        let c = Cli::try_parse_from(["omamessages", "--car", "--compose"]).unwrap();
+        assert!(c.car && c.compose);
+        let c = Cli::try_parse_from(["omamessages", "--car", "--conversation", "3"]).unwrap();
+        assert!(c.car);
+        assert_eq!(c.conversation, Some(3));
+        let err = Cli::try_parse_from(["omamessages", "--not-a-flag"]).unwrap_err();
+        assert!(err.to_string().contains("unexpected"));
+    }
 }

@@ -48,4 +48,24 @@ docker run --rm --user "$(id -u):$(id -g)" -e W="${size%x*}" -e H="${size#*x}" -
     settings; wait 0.8; shot /out/10-settings.png; close-settings; wait 0.5;
     blocked; wait 0.5; shot /out/11-blocked.png; back; wait 0.3; quit"
 ' 2>&1 | grep -E "WARN|ERROR|CRITICAL|window saved" || true
+
+# Car display: stacked 800x480 and split 1280x720, still no agent.
+for size in 800x480 1280x720; do
+  tag=${size}
+  docker run --rm --user "$(id -u):$(id -g)" -e W="${size%x*}" -e H="${size#*x}" \
+    -v "$PWD/target/release/omamessages:/omamessages:ro" \
+    -v "$PWD/target/release/examples/demo-data:/omatel-demo-data:ro" \
+    -v "$passwd:/etc/passwd:ro" -v "$PWD/$out:/out" "$IMAGE" bash -c '
+    export XDG_RUNTIME_DIR=/tmp/rt HOME=/tmp/home XDG_DATA_HOME=/tmp/data XDG_CONFIG_HOME=/tmp/config
+    export LANG=C.UTF-8 OMATEL_REGION=US TZ=UTC
+    mkdir -m 700 -p $XDG_RUNTIME_DIR $HOME
+    /omatel-demo-data $XDG_DATA_HOME >/dev/null
+    weston --backend=headless --shell=kiosk --width=$W --height=$H \
+      --socket=wayland-9 --idle-time=0 >/tmp/weston.log 2>&1 &
+    sleep 2
+    WAYLAND_DISPLAY=wayland-9 GSK_RENDERER=cairo timeout 90 dbus-run-session -- /omamessages --car --script "
+      wait 1.5; shot /out/12-car-list-'"$tag"'.png;
+      open 0; wait 1; shot /out/13-car-thread-'"$tag"'.png; quit"
+  ' 2>&1 | grep -E "WARN|ERROR|CRITICAL|window saved" || true
+done
 ls "$out"
